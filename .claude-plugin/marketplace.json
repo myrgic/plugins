@@ -105,13 +105,14 @@
     {
       "name": "myrgic-org",
       "source": "./plugins/myrgic-org",
-      "description": "Org-management skills for the myrgic GitHub org: PR triage, issue triage. Read-only by default.",
-      "version": "0.1.0",
+      "description": "Read-only PR and issue triage, plus a repository-aware RFC lifecycle for the myrgic GitHub org.",
+      "version": "0.2.0",
       "category": "development",
       "keywords": [
         "github",
         "org-management",
         "triage",
+        "rfc",
         "gh-cli"
       ],
       "homepage": "https://github.com/myrgic/plugins"

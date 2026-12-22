@@ -73,10 +73,10 @@ Skills installed via tap are available in all Hermes sessions and appear in the 
 | **cogos-voice** | voice | Voice modality via Mod³ on Apple Silicon |
 | **cogos-dev-tools** | git-forensics, technical-writing, code-quality, systems-architecture, zsh-environment, macos-storage, codex, openclaw-expert | Developer tooling, code quality, shell/storage management, cross-model CLI operation |
 | **cogos-architecture** | corpus-cross-reference | CogOS architecture corpus hygiene — cross-check proposed RFCs/ADRs against the substrate corpus |
-| **myrgic-org** | pr-triage, issue-triage | Org-management skills for the myrgic GitHub org |
+| **myrgic-org** | pr-triage, issue-triage, [rfc-lifecycle](plugins/myrgic-org/skills/rfc-lifecycle/SKILL.md) | Read-only triage and a repository-aware RFC process |
 | **cogos-harness** | btw, consolidate, handoff | Session-lifecycle hooks, kernel-vitals proprioception, and the `cogos-kernel` MCP server, plus the three skills that lean on them. Claude-Code-only — see its own README. |
 
-**Total: 35 skills across 8 plugin packages** (one of which, cogos-harness, also ships hooks and an MCP server).
+**Shown above: 36 skills across 8 plugin packages** (one of which, cogos-harness, also ships hooks and an MCP server).
 
 ## Cross-Compatibility
 

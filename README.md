@@ -39,7 +39,7 @@ Useful on their own, without CogOS:
 
 | Plugin | Skills |
 |---|---|
-| **cogos-workflow** | `plan-phases`, `execute-plan`, `orchestrate`, `dispatch-agent`, `pull-context-dispatch`, `kanban-closed-loop-supervisor`, `critical-review`, `local-review`, `council`, `suggest`, `cold-start`, `session-protocol`, `retrospective` |
+| **cogos-workflow** | `plan-phases`, `execute-plan`, `orchestrate`, `dispatch-agent`, `pull-context-dispatch`, `critical-review`, `council`, `suggest`, `cold-start`, `session-protocol`, `retrospective`. Also `local-review`, which needs a CogOS kernel, and `kanban-closed-loop-supervisor`, which needs Hermes. |
 | **cogos-research** | `literature-research`, `experiment-design`, `interdisciplinary-research`, `lab-engineering`, `physics-validation`, `inference-cascade` |
 | **cogos-dev-tools** | `code-quality`, `systems-architecture`, `technical-writing`, `git-forensics`, `zsh-environment`, `macos-storage`, `codex`, `openclaw-expert` |
 | **[cogos-reflect](plugins/cogos-reflect/README.md)** | `reflect`, `gather-history`, `find-friction`, `propose-fixes`, `review-proposals`, `session-retro`, `curate-skills`. Looks over your past sessions for what keeps going wrong, and changes nothing without your approval. |

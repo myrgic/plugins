@@ -57,6 +57,8 @@ Use these five values verbatim throughout the procedure below. No `${CLAUDE_PLUG
 
 4. **PASS → done.** Relay the checker's verdict line to the operator. Stop here.
 
+   **UNACHIEVABLE → stop too, in any round.** The index can't reach the target even with every tail cut, so another round can only do harm. Relay what the checker says about splitting the index or raising the thresholds, and offer the restore in step 7.
+
 ### Repair rounds (max 2 total)
 
 5. **On DEFECTS**, re-dispatch a fresh background Haiku subagent. The prompt is again pointers only:
@@ -75,6 +77,12 @@ Use these five values verbatim throughout the procedure below. No `${CLAUDE_PLUG
    ```
 
 7. **Stop at 2 rounds regardless of verdict.** Whether round 2 is PASS or still DEFECTS, relay the final checker line to the operator and stop — do not dispatch a third round. Persistent DEFECTS after 2 rounds is itself a signal worth surfacing verbatim (which checks kept failing), not something to keep hammering at.
+
+   After a loop that ends without PASS, `MEMORY.md` is left as the last lane wrote it, and nobody has found that good. Tell the operator so, and offer to put back the copy taken before the first round (both paths are on the checker's first line, `grading <current> vs <baseline>`):
+   ```bash
+   cp "<baseline>" "<current>"
+   ```
+   Do it only on their word: anything the session wrote to `MEMORY.md` since the block would be lost with it.
 
 ## Manual invocation (no block reason to read from)
 

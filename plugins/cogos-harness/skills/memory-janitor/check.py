@@ -39,7 +39,15 @@ level so a fixture row can never land inside a memory/ directory either.
 
 Exit 0 = PASS, 1 = DEFECTS, 2 = checker error (cannot grade — malformed
 invocation, inconsistent thresholds, missing/unreadable files, or any
-other uncaught fault). These three mean exactly that and nothing else.
+other uncaught fault), 3 = UNACHIEVABLE (the baseline can't reach the
+target even with every tail cut, so another round is pointless: the
+thresholds or the index itself must change). These four mean exactly that
+and nothing else.
+
+What the entries check can't see: a linkless bullet has no identity that
+survives the trimming the directive asks for, so linkless bullets are
+counted per section, not recognized. One replaced by another in the same
+section passes.
 
 Usage: check.py [--baseline PATH] [--current PATH] [--project-dir PATH]
                  [--target N] [--floor N] [--trigger N] [--round N]
@@ -111,38 +119,50 @@ def _default_paths() -> tuple[Path, Path, Path]:
     return _paths_for_project_dir(_resolve_cwd())
 
 
-def entry_key(line: str) -> str:
-    """Stable dict key for a `- ` bullet line: its first markdown link
-    target if it has one, else its text up to the first ':' (else the
-    first 30 chars, whitespace-normalized) — so linkless bullets are still
-    tracked for deletion, under a sentinel-prefixed key that can never
-    collide with a real link target."""
-    m = LINK_RE.search(line)
-    if m:
-        return m.group(1)
-    body = line[2:]  # strip the leading "- "
-    colon = body.find(":")
-    key_text = body[:colon] if colon != -1 else body[:30]
-    return LINKLESS_KEY_PREFIX + " ".join(key_text.split())
+def entry_lines(text: str) -> list[tuple[str, str]]:
+    """(key, line) for every top-level `- ` bullet, in file order.
+
+    A linked bullet's key is its first link target. A linkless bullet's
+    text is what the directive tells the lane to shorten, so no part of it
+    may serve as a key: it is keyed on the section header it stands under,
+    and such bullets are compared by number and place only. The sentinel
+    prefix keeps those keys apart from real link targets."""
+    out: list[tuple[str, str]] = []
+    section = ""
+    for line in text.splitlines():
+        if line.startswith("#"):
+            section = line.strip()
+        elif line.startswith("- "):
+            m = LINK_RE.search(line)
+            out.append((m.group(1) if m else LINKLESS_KEY_PREFIX + section, line))
+    return out
 
 
 def _display_key(key: str) -> str:
     if key.startswith(LINKLESS_KEY_PREFIX):
-        text = key[len(LINKLESS_KEY_PREFIX):]
-        return f"\"{text}\" (linkless bullet deleted)"
+        section = key[len(LINKLESS_KEY_PREFIX):]
+        return f'linkless bullet under "{section}"' if section else "linkless bullet above the first header"
     return key
 
 
-def entry_lines(text: str) -> dict[str, list[str]]:
-    """Map key -> every full line sharing that key, in order. Every line
-    starting with '- ' is inventoried, linked or not; duplicate-keyed
-    bullets are kept as repeated list entries (Counter semantics
-    downstream), never collapsed to a single sighting."""
-    out: dict[str, list[str]] = {}
+def _count_diff(more: Counter, less: Counter) -> tuple[int, str]:
+    diff = more - less
+    parts = [_display_key(k) + (f" x{diff[k]}" if diff[k] > 1 else "") for k in sorted(diff)]
+    return sum(diff.values()), ", ".join(parts[:5])
+
+
+def irreducible_size(text: str) -> int:
+    """Bytes left when every bullet loses its whole tail: a linked bullet
+    keeps everything up to its last link, a linkless one its first 30
+    characters. Shorter link names could get a little below this, so it
+    only counts against a round that is itself still over the target."""
+    total = 0
     for line in text.splitlines():
         if line.startswith("- "):
-            out.setdefault(entry_key(line), []).append(line)
-    return out
+            links = list(LINK_RE.finditer(line))
+            line = line[:links[-1].end()] if links else line[:32]
+        total += len(line.encode()) + 1
+    return total
 
 
 def stripped_len(line: str) -> int:
@@ -203,6 +223,11 @@ def main() -> int:
     if args.project_dir:
         proj_current, proj_baseline, proj_ledger = _paths_for_project_dir(args.project_dir)
         is_fixture = False
+    elif args.baseline is not None and args.current is not None:
+        # Nothing to derive, so don't touch stdin: a pipe that never closes
+        # would block the read.
+        proj_current, proj_baseline, proj_ledger = args.current, args.baseline, None
+        is_fixture = True
     else:
         proj_current, proj_baseline, proj_ledger = _default_paths()
         is_fixture = args.baseline is not None or args.current is not None
@@ -274,16 +299,20 @@ def main() -> int:
 
     base_entries = entry_lines(base)
     cur_entries = entry_lines(cur)
-    base_counts = Counter({k: len(v) for k, v in base_entries.items()})
-    cur_counts = Counter({k: len(v) for k, v in cur_entries.items()})
-    lost_counter = base_counts - cur_counts
-    if lost_counter:
-        total_lost = sum(lost_counter.values())
-        parts = [
-            (f"{_display_key(k)} x{lost_counter[k]}" if lost_counter[k] > 1 else _display_key(k))
-            for k in sorted(lost_counter)
-        ]
-        defects.append(f"entries: {total_lost} bullet(s) deleted (keyed {', '.join(parts[:5])}) — restore each as a line")
+    base_order = [k for k, _ in base_entries]
+    cur_order = [k for k, _ in cur_entries]
+    n_lost, lost = _count_diff(Counter(base_order), Counter(cur_order))
+    n_new, new = _count_diff(Counter(cur_order), Counter(base_order))
+    if n_lost:
+        defects.append(f"entries: {n_lost} bullet(s) deleted ({lost}) — restore each as a line")
+    if n_new:
+        defects.append(f"entries: {n_new} bullet(s) not in the baseline ({new}) — remove them")
+    if not n_lost and not n_new and base_order != cur_order:
+        at = next(i for i, (b, c) in enumerate(zip(base_order, cur_order)) if b != c)
+        defects.append(
+            f"entries: order changed, first at bullet {at + 1}: baseline has {_display_key(base_order[at])}, "
+            f"current has {_display_key(cur_order[at])} — put the bullets back in baseline order"
+        )
 
     base_heads = [l for l in base.splitlines() if l.startswith("#")]
     cur_heads = [l for l in cur.splitlines() if l.startswith("#")]
@@ -293,24 +322,27 @@ def main() -> int:
     # Clause-retention scan: flag entries whose annotation lost too much.
     # Linkless bullets are exempt — the entries check above already covers
     # their presence/absence; their tails remain freely trimmable.
-    for key, blines in base_entries.items():
-        if key.startswith(LINKLESS_KEY_PREFIX):
+    cur_by_key: dict[str, list[str]] = {}
+    for key, line in cur_entries:
+        cur_by_key.setdefault(key, []).append(line)
+    for key, bline in base_entries:
+        # The nth bullet with a key is graded against the nth.
+        if key.startswith(LINKLESS_KEY_PREFIX) or not cur_by_key.get(key):
             continue
-        clines = cur_entries.get(key)
-        if not clines:
-            continue
-        for bline, cline in zip(blines, clines):
-            blen, clen = stripped_len(bline), stripped_len(cline)
-            clause_drop = clauses(bline) - clauses(cline)
-            char_loss = 1 - (clen / blen) if blen else 0
-            if clause_drop >= 2 or (char_loss > 0.5 and (blen - clen) > 60):
-                defects.append(
-                    f"clause-loss [{key}]: lost {clause_drop} clause(s), {int(char_loss * 100)}% of annotation. "
-                    f"Baseline line was: {bline}"
-                )
+        cline = cur_by_key[key].pop(0)
+        blen, clen = stripped_len(bline), stripped_len(cline)
+        clause_drop = clauses(bline) - clauses(cline)
+        char_loss = 1 - (clen / blen) if blen else 0
+        if clause_drop >= 2 or (char_loss > 0.5 and (blen - clen) > 60):
+            defects.append(
+                f"clause-loss [{key}]: lost {clause_drop} clause(s), {int(char_loss * 100)}% of annotation. "
+                f"Baseline line was: {bline}"
+            )
 
     verdict = "PASS" if not defects else "DEFECTS"
-    directive_sha = hashlib.sha256(directive.read_bytes()).hexdigest()[:12] if directive.exists() else None
+    least = irreducible_size(base)
+    if size_after > target and least > target:
+        verdict = "UNACHIEVABLE"
     total_cur_links = sum(cur_links.values())
 
     # Verdict and pointers print BEFORE the ledger is touched: a
@@ -318,12 +350,24 @@ def main() -> int:
     # flip the exit code (same "bookkeeping never costs the result" rule
     # the trigger hook already follows for its own state writes).
     print(f"{verdict} {size_before} -> {size_after} B, {total_cur_links} links, round {args.round_n}")
-    if defects:
+    if verdict == "UNACHIEVABLE":
+        print(
+            f"\nEven with every tail cut this index is {least} B, over the target of {target} B. Don't re-dispatch. "
+            f"Shorten the index by hand (split it, or drop entries), or raise COG_JANITOR_TRIGGER, "
+            f"COG_JANITOR_TARGET and COG_JANITOR_FLOOR."
+        )
+        others = [d for d in defects if not d.startswith("size:")]
+        if others:
+            print("Also found in this round:")
+        for d in others:
+            print(f"  - {d}")
+    elif defects:
         print("\nRepair pointers (re-dispatch the janitor with EXACTLY this list + baseline/current paths):")
         for d in defects:
             print(f"  - {d}")
 
     try:
+        directive_sha = hashlib.sha256(directive.read_bytes()).hexdigest()[:12] if directive.exists() else None
         ledger.parent.mkdir(parents=True, exist_ok=True)
         with open(ledger, "a") as f:
             f.write(json.dumps({
@@ -341,7 +385,7 @@ def main() -> int:
     except Exception as e:
         print(f"<memory-janitor> warning: ledger append failed: {type(e).__name__}: {e}", file=sys.stderr)
 
-    return 0 if verdict == "PASS" else 1
+    return {"PASS": 0, "DEFECTS": 1, "UNACHIEVABLE": 3}[verdict]
 
 
 if __name__ == "__main__":

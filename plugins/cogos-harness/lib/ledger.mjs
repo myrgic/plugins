@@ -30,7 +30,7 @@ export function ledgerRow(r) {
 }
 
 /**
- * Append one row. Never throws.
+ * Append one row. Never throws; false when the row wasn't written.
  * @param {any} io  needs now, home, run
  * @param {Parameters<typeof ledgerRow>[0]} r
  */
@@ -48,8 +48,8 @@ export async function logRun(io, r) {
     const home = await io.home();
     if (!home) return false;
     const path = `${home}/.cog/run/hook-health.jsonl`;
-    await io.run(["/bin/sh", "-c", 'cat >> "$1"', "sh", path], { stdin: line, timeoutMs: 2000 });
-    return true;
+    const ran = await io.run(["/bin/sh", "-c", 'cat >> "$1"', "sh", path], { stdin: line, timeoutMs: 2000 });
+    return ran?.exitCode === 0; // e.g. ~/.cog/run doesn't exist
   } catch {
     return false;
   }

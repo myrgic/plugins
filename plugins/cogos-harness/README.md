@@ -148,7 +148,9 @@ load, register, and do nothing.
 `off` = the hook is `next(e)` after one cached config read; `shadow` = runs and
 logs (`hook: "mod/<name>/<event>"`, `shadow: true`) to
 `~/.cog/run/hook-health.jsonl` but changes nothing; `on` = in effect. A missing
-or malformed file means every mod is off.
+or malformed file means every mod is off, and nothing is logged about it; settle
+that before cog-guard does real work. A change to the file takes up to 60 seconds
+to reach a running session. The ledger is only written if `~/.cog/run/` exists.
 
 **Layout.**
 
@@ -167,7 +169,7 @@ tests/*.test.ts      one file per mod + order.test.ts + lib.test.ts
 ```
 
 **Engine rules the layout follows** (each measured with `claude plugin
-validate` on 2.1.292):
+validate` on 2.1.292; newer versions may allow more):
 
 - One plugin lists one hooks module, so `hooks/index.mjs` composes the mods.
 - One plugin may not register the same event twice without a matcher, so

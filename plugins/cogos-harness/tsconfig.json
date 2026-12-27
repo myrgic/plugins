@@ -10,7 +10,7 @@
     "strict": true,
     "noUncheckedIndexedAccess": true,
     "noEmit": true,
-    "skipLibCheck": true,
+    "skipLibCheck": false,
     "allowJs": true,
     "checkJs": true,
     "allowImportingTsExtensions": true,

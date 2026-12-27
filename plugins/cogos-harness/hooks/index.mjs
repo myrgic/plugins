@@ -20,7 +20,8 @@ import { ORDER } from "../lib/order.mjs";
 // ── order block (owner: cog-redact; contract: plan §3.2) ─────────────────
 // redact rewrites secrets out of tool input BEFORE guard decides on it;
 // guard decides on redacted input; receipt (last) records what ran.
-// tests/order.test.ts fails if this order changes. The validator wants `on`
+// tests/order.test.ts fails if redact, guard and receipt change order on
+// tool.call; context and status share no event, so nothing checks theirs. The validator wants `on`
 // handed to functions named at the top of the file, so the order is spelled
 // as literal calls below, which MUST match lib/order.mjs ORDER (the typed
 // contract; tests/order.test.ts checks the real chain against it).

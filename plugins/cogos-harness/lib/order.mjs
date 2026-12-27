@@ -7,7 +7,7 @@
 //   guard   decides on the REDACTED input (its deny text can never leak a secret),
 //   receipt is last, so it records what actually ran and the scrubbed result.
 // hooks/index.mjs registers mods in exactly this order; tests/order.test.ts
-// fails if it doesn't.
+// checks redact, guard and receipt, the three that share an event.
 
 /** @type {readonly ["redact", "guard", "context", "status", "receipt"]} */
 export const ORDER = Object.freeze(["redact", "guard", "context", "status", "receipt"]);

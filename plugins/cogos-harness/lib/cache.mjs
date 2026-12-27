@@ -2,12 +2,12 @@
 // skeleton lands: cog-status (the single writer). cog-context only reads.
 //
 // In-process: $.state  cogos-harness / "status.vitals"  (survives hot reload)
-// Mirror:     ~/.cog/run/vitals.json  for out-of-process readers (stage,
-//             Hermes darkstar-vitals, CogBar).
+// Mirror:     ~/.cog/run/vitals.json  for out-of-process readers (status
+//             bars and dashboards).
 //
 // Shape (Vitals): { written_at, kernel, usage, disk, git, prs, hook_health }
-// Every reader must show the age once it passes STALE_MS (2 minutes): the
-// fix for the 54 h-stale vitals finding. Never hide a stale value.
+// Every reader must show the age once it passes STALE_MS (2 minutes).
+// Never hide a stale value.
 
 export const STALE_MS = 2 * 60_000;
 

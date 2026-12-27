@@ -11,3 +11,6 @@ wingnut-conversation.json
 **/seed/*-conversation.json
 .pytest_cache/
 plugins/cogos-reflect/evals/last_trigger_run.json
+
+# Type files that Claude Code writes when it loads a plugin; not ours to publish
+.claude-plugin/types/

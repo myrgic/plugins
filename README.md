@@ -50,7 +50,7 @@ For CogOS:
 |---|---|
 | **cogos-onboard** | `cogos-onboard`, `agent-from-history`. Sets up a node on your machine from your own history. |
 | **[cogos-cloud-node](plugins/cogos-cloud-node/README.md)** | `cogos-cloud-node`. Sets up a node in a Claude Code cloud environment, from a phone if you like. |
-| **[cogos-harness](plugins/cogos-harness/README.md)** | `handoff`, `consolidate`, `btw`, `threads`, with session hooks and the kernel's MCP server. Claude Code only. |
+| **[cogos-harness](plugins/cogos-harness/README.md)** | `handoff`, `consolidate`, `btw`, `threads`, `memory-janitor`, with session hooks and the kernel's MCP server. Claude Code only. |
 | **cogos-voice** | `voice`. When to speak and when to write, with [mod3](https://github.com/myrgic/mod3). |
 | **cogos-substrate**, **cogos-architecture** | `substrate-archaeology`, `corpus-cross-reference`. Finding earlier work before building on it. |
 | **myrgic-org** | `pr-triage`, `issue-triage`. For looking after this GitHub organization. |

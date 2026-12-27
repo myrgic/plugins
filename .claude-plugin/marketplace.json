@@ -119,8 +119,8 @@
     {
       "name": "cogos-harness",
       "source": "./plugins/cogos-harness",
-      "description": "Portable Claude Code membrane for a CogOS node: session-lifecycle hooks, kernel-vitals proprioception, a compaction bypass path, and the cogos-kernel MCP server. Degrades to a no-op wherever the kernel or a cog workspace is absent.",
-      "version": "0.3.0",
+      "description": "Portable Claude Code membrane for a CogOS node: session-lifecycle hooks, kernel-vitals proprioception, a compaction bypass path, a memory-janitor Stop hook that asks for an oversized MEMORY.md to be compacted by a checked background lane (blocks a turn at most once per cooldown), and the cogos-kernel MCP server. Degrades to a no-op wherever the kernel or a cog workspace is absent.",
+      "version": "0.4.0",
       "category": "development",
       "keywords": [
         "cogos",

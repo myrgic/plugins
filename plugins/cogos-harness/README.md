@@ -37,14 +37,15 @@ missing dependency):
 | `kernel-vitals-probe.py` | fired detached by the proprioception hook | Off-the-critical-path collector: kernel `/health`, error/anomaly counts from the kernel log, process uptime, release/PR status via `gh`. Writes a cache the proprioception hook reads; never called synchronously. |
 | `threads-warn.py` | `UserPromptSubmit` (`*`) | Reads the threads registry (below) and, for each open thread that is actually past its `expected_by`, runs its resolution predicate under a hard per-predicate timeout plus an overall wall-clock budget (a not-yet-due thread's predicate is never invoked — its exit code can't affect the outcome yet, see `skip_predicate_if_not_due` in `lib/threads_core.py`). Emits a compact warning block for orphaned threads (unresolved and past `expected_by`) **and**, distinctly, whenever the wall-clock budget ran out before every open thread could be checked (never silent about that — an unconditional "N not checked this turn" note, with scan order rotated across turns so the same thread doesn't starve the budget forever). Silent only when nothing was found and nothing was skipped: an empty registry, an all-healthy registry, a missing state file, or a corrupt one — see `skills/threads/SKILL.md` and the module docstring for the full silence contract. |
 | `threads-gate-pr.py` | `PreToolUse` (`Bash`) | **Scaffolded, disabled by default.** Would deny `gh pr create` when zero open threads are registered, forcing the resolution predicate to be written at the moment a wait begins rather than reconstructed from memory later. Runs on every Bash call but its own first action is an allow-and-return unless `enforce_pr_create_thread: true` is set in `~/.cog/status/threads-config.json` — nothing in this plugin sets that key. Fails open on any internal error, missing/corrupt registry, or unreadable config. |
+| `memory-janitor.py` | `Stop` (`*`) | Blocks the turn once when the current project's `MEMORY.md` crosses a size threshold (default 18800 bytes), asking the pilot to invoke the `memory-janitor` skill rather than compact inline. No-ops silently for any project without an auto-memory index; re-arms after a 6-hour cooldown or once the file drops back under threshold. See "Memory janitor" below. |
 
 All three session-lifecycle hooks resolve the kernel the same way:
 `COGOS_KERNEL_URL` wins when set, else
 `http://127.0.0.1:${COGOS_KERNEL_PORT:-6931}` — the same precedence as
 `seat-identity-heal.py` and `kernel-vitals-probe.py`, so a non-default
-kernel location only needs to be set once. The threads hooks are
-kernel-independent (no network calls at all) and don't participate in that
-resolution.
+kernel location only needs to be set once. The threads hooks and
+`memory-janitor.py` are kernel-independent (no network calls at all) and
+don't participate in that resolution.
 
 **Threads registry** (`lib/threads_core.py`, `bin/threads`,
 `hooks/threads-warn.py`): a small CLI (`threads add|list|check|close`) plus
@@ -66,9 +67,61 @@ via `cog_fork_session`), `consolidate` (reflective session-arc capture:
 settled / heating-up / at-risk distinctions), `handoff` (transactional
 session handoff over the kernel's event bus), `threads` (register and check
 open-ended waits as resolution predicates — when to register, how to write
-a good predicate, how to close). `pull-context-dispatch` is **not**
+a good predicate, how to close), `memory-janitor` (check-and-repair loop for
+the `Stop`-hook-triggered MEMORY.md compaction: see "Memory janitor" below).
+`pull-context-dispatch` is **not**
 duplicated here — it already ships in this marketplace's `cogos-workflow`
 package; install that alongside this plugin if you want it too.
+
+## Memory janitor
+
+A Stop hook + skill pair that keeps a project's auto-memory index
+(`MEMORY.md`) from growing unbounded, without ever asking the pilot to
+compact it inline mid-turn.
+
+`hooks/memory-janitor.py` fires on every `Stop` and no-ops immediately for
+any project without a `~/.claude/projects/<sanitized-cwd>/memory/MEMORY.md`
+— auto-memory is opt-in per project, and this hook never creates it. When
+that file crosses a size threshold (default 18800 bytes), the hook blocks
+the turn once, copies the file to a per-project baseline, and instructs
+the pilot to invoke the `memory-janitor` skill. The block reason carries
+everything the skill needs as absolute, already-resolved paths and numbers
+— the checker path, the directive path, the target file, the project
+directory, and the live trigger/target/floor — so the skill never has to
+re-derive any of it (in particular, it never depends on
+`${CLAUDE_PLUGIN_ROOT}`, which only expands inside `hooks.json`'s own args,
+not in a shell command). The hook re-arms after a 6-hour cooldown or once
+the file drops back under threshold, so a slow or failed compaction
+doesn't loop the block; any failure snapshotting the baseline or writing
+its own state degrades to a warning appended to the same block reason
+rather than silently swallowing the block.
+
+The `memory-janitor` skill (`skills/memory-janitor/`) owns the actual
+loop: dispatch a background `haiku` subagent pointed at the skill's own
+`directive.md` (never quoted or summarized into the dispatch prompt —
+pull-context only), grade its output with the bundled `check.py` against
+five checks (size window with an overtrim floor, link-target set incl.
+per-target occurrence counts, bullets lost, added or moved, section
+headers, per-entry clause retention), and re-dispatch with the
+checker's repair pointers on defects, up to 2 rounds. Bullets without a
+link are counted per section, since their text is what gets shortened; one
+swapped for another in the same section goes unnoticed. An index that
+can't reach the target even with every tail cut ends the loop at once
+(`UNACHIEVABLE`, exit 3) with the advice to split it or raise the
+thresholds: the defaults suit an index of about 19 kB. `check.py` also
+accepts `--project-dir` (what the skill passes, from the hook's block
+reason) so grading targets the right project regardless of the invoking
+shell's own cwd; every non-fixture round appends a row to that project's
+own ledger (`~/.claude/projects/<sanitized-cwd>/janitor/ledger.jsonl`) —
+training data on directive version vs. outcome. One-off invocations that
+pass `--baseline`/`--current` directly without `--project-dir` (fixtures,
+manual testing) write their ledger row next to `--current` instead (next to
+`--baseline` when only that is given), tagged `"fixture": true`, so test runs never land in a real project's ledger.
+
+State (`pending` marker, `baseline` copy, `ledger.jsonl`) lives in that
+per-project `janitor/` directory, a sibling of `memory/` rather than
+inside it, because `memory/` is content-scanned as auto-memory and
+janitor bookkeeping isn't part of that content.
 
 ## What's excluded, and why
 
@@ -148,6 +201,22 @@ plugin should absorb without a separate decision:
 - `COGOS_SEAT_ROLE` — the `role` field the session-start fallback
   registers with when it fires (no cog workspace, or a workspace with no
   presence handler); falls back to `claude-code`
+- `COG_JANITOR_FILE` — override for the memory-janitor's target
+  `MEMORY.md`; falls back to the derived per-project path
+  (`~/.claude/projects/<sanitized-cwd>/memory/MEMORY.md`)
+- `COG_JANITOR_STATE_DIR` — override for the memory-janitor's per-project
+  state directory (`pending`/`baseline`/`ledger.jsonl`); falls back to the
+  derived per-project path (`~/.claude/projects/<sanitized-cwd>/janitor/`)
+- `COG_JANITOR_TRIGGER` — byte-size threshold that arms the
+  memory-janitor's `Stop`-hook block; falls back to `18800`
+- `COG_JANITOR_TARGET` — byte-size target the memory-janitor's checker
+  enforces; falls back to `16500`
+- `COG_JANITOR_FLOOR` — byte-size overtrim floor the memory-janitor's
+  checker enforces; falls back to `15500`. The checker validates
+  `floor < target <= trigger` at startup and refuses to grade
+  (`CHECKER-ERROR`, exit 2) if that invariant doesn't hold, rather than
+  silently looping on a backwards configuration. The hook checks the same
+  thing first: with such a trio it doesn't block, and says why on stderr.
 - `COGOS_THREADS_STATE` — path to the threads registry JSON file, read/
   written by `bin/threads`, `hooks/threads-warn.py`, and
   `hooks/threads-gate-pr.py`; falls back to `~/.cog/status/threads.json`.
@@ -172,6 +241,9 @@ plugin should absorb without a separate decision:
   the hook past its latency budget); falls back to `4`
 
 ## Testing
+
+`tests/test_memory_janitor.py` covers the janitor's checker and hook:
+`python3 tests/test_memory_janitor.py`.
 
 `tests/test_threads.py` — stdlib `unittest`, no third-party dependencies:
 `python3 tests/test_threads.py -v` (82 tests). Covers the CLI round trip,

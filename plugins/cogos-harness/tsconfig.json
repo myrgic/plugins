@@ -1,0 +1,34 @@
+{
+  "//": "Typecheck: tsc -p plugins/cogos-harness/tsconfig.json --noEmit. Types for the host come from types/host/, our own short definitions; see types/host/README.md.",
+  "compilerOptions": {
+    "target": "es2023",
+    "lib": [
+      "es2023"
+    ],
+    "module": "esnext",
+    "moduleResolution": "bundler",
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "noEmit": true,
+    "skipLibCheck": false,
+    "allowJs": true,
+    "checkJs": true,
+    "allowImportingTsExtensions": true,
+    "jsx": "react",
+    "jsxFactory": "h",
+    "jsxFragmentFactory": "Fragment",
+    "typeRoots": [
+      "./types/host"
+    ],
+    "types": [
+      "claude-code"
+    ]
+  },
+  "include": [
+    "hooks/*.mjs",
+    "mods",
+    "lib/*.mjs",
+    "tests",
+    "types/index.d.ts"
+  ]
+}

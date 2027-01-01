@@ -130,7 +130,7 @@ When the user doesn't specify a backend, select based on this priority:
 1. **User preference** — if previously stated, honor it
 2. **Task fit** — match task requirements to backend strengths:
    - Codex: best for code generation, refactoring, file editing (strong sandbox model)
-   - Claude Code: best for analysis, architecture, multi-file reasoning (native context sharing)
+   - Claude Code: best for analysis, architecture, multi-file reasoning (native subagents)
    - OpenCode: experimental, use only if explicitly requested
 3. **Availability** — use what's installed
 
@@ -141,7 +141,7 @@ When the user doesn't specify a backend, select based on this priority:
 - Isolation requirements (agent must not see current context)
 - Background execution that must outlive the current turn (use `terminal(background=True)` + Kanban for durable tracking)
 
-**In Claude Code:** prefer the `Agent` tool (subagent spawning) over CLI dispatch for claude-code tasks. The Agent tool shares context, tools, and permissions natively — no serialization overhead.
+**In Claude Code:** prefer the `Agent` tool (subagent spawning) over CLI dispatch for claude-code tasks. The Agent tool shares tools and permissions natively, and starts with a fresh context — no serialization overhead.
 
 Use CLI dispatch for:
 - Cross-backend calls (dispatching to Codex from Claude Code)

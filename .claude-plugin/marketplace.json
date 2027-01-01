@@ -15,7 +15,7 @@
       "name": "cogos-workflow",
       "source": "./plugins/cogos-workflow",
       "description": "Phased planning, execution, critical review, agent-dispatch, and session-continuity skills for complex multi-step development tasks",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "category": "development",
       "keywords": [
         "planning",
@@ -106,7 +106,7 @@
       "name": "myrgic-org",
       "source": "./plugins/myrgic-org",
       "description": "Org-management skills for the myrgic GitHub org: PR triage, issue triage. Read-only by default.",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "category": "development",
       "keywords": [
         "github",

@@ -214,8 +214,8 @@ cd ~/project && opencode "List all exported functions in src/utils.ts with their
 ### With specific provider
 
 ```bash
-OPENCODE_MODEL="<model-id>" \
-  cd ~/project && opencode "TASK: Review src/parser.py for potential bugs.
+cd ~/project && OPENCODE_MODEL="<model-id>" \
+  opencode "TASK: Review src/parser.py for potential bugs.
 CONTEXT: This module handles untrusted YAML input.
 DONE-WHEN: List of issues with severity ratings and suggested fixes." 2>/dev/null
 ```

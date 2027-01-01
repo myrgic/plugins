@@ -232,7 +232,7 @@ Agent tool dispatch: `TaskStop` with the id that the Agent call returned.
 |-------|-------|--------|
 | `claude: command not found` | Not installed | Install Claude Code CLI or use Agent tool |
 | Non-zero exit, no output | Prompt too vague or permission issue | Re-prompt with clearer briefing |
-| Permission denied errors | The mode doesn't allow what the task needs | Allow just that with `--allowedTools` or `--permission-mode acceptEdits`; full access only with the user's approval |
+| Permission denied errors | The mode doesn't allow what the task needs | Allow just that with `--allowedTools` (it takes several values, so put `--` before the prompt) or `--permission-mode acceptEdits`; full access only with the user's approval |
 | Timeout | Task too complex for tier | Escalate model tier or split task |
 | JSON parse error | `--output-format json` with malformed response | Fall back to text mode, parse manually |
 | Agent tool returns error | Subagent hit a tool error | Read the error, fix the issue, re-dispatch |
@@ -265,7 +265,7 @@ claude -p --model haiku \
 cd ~/project
 claude -p --model sonnet \
   --permission-mode acceptEdits \
-  --allowedTools "Bash(pytest *)" \
+  --allowedTools "Bash(pytest *)" -- \
   "TASK: Add a parse_frontmatter() function to src/parser.py
 CONTEXT: The memory system needs to index documents by YAML metadata.
 FILES: Edit src/parser.py, add tests to tests/test_parser.py

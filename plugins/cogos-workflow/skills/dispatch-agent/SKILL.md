@@ -25,7 +25,7 @@ The default dispatch mechanism depends on where this skill is running:
 
 **In Claude Code:**
 - Primary dispatch: the `Agent`/`Task` tool with `run_in_background=True` for parallel work
-- CLI backends remain for cross-backend calls (dispatching to Codex from Claude Code) and isolation requirements
+- CLI backends remain for cross-backend calls (dispatching to Codex from Claude Code) and for a process of its own
 
 The abstract operations below (spawn/status/collect/cancel) apply in both environments. Hermes mappings are noted inline.
 
@@ -49,7 +49,7 @@ Launch a subagent to perform a task.
   - `sandbox` — permission level (read-only, workspace-write, full-access)
   - `cwd` — working directory
   - `timeout` — max runtime in seconds (default: 300)
-  - `background` — run asynchronously (default: false)
+  - `background` — run asynchronously (default: false; the Agent tool in Claude Code: true)
   - `output_file` — path to capture structured output
 
 **Returns:** `agent_id` (use for status/collect/cancel)
@@ -130,7 +130,7 @@ When the user doesn't specify a backend, select based on this priority:
 1. **User preference** — if previously stated, honor it
 2. **Task fit** — match task requirements to backend strengths:
    - Codex: best for code generation, refactoring, file editing (strong sandbox model)
-   - Claude Code: best for analysis, architecture, multi-file reasoning (native context sharing)
+   - Claude Code: best for analysis, architecture, multi-file reasoning (native subagents)
    - OpenCode: experimental, use only if explicitly requested
 3. **Availability** — use what's installed
 
@@ -141,12 +141,11 @@ When the user doesn't specify a backend, select based on this priority:
 - Isolation requirements (agent must not see current context)
 - Background execution that must outlive the current turn (use `terminal(background=True)` + Kanban for durable tracking)
 
-**In Claude Code:** prefer the `Agent` tool (subagent spawning) over CLI dispatch for claude-code tasks. The Agent tool shares context, tools, and permissions natively — no serialization overhead.
+**In Claude Code:** prefer the `Agent` tool (subagent spawning) over CLI dispatch for claude-code tasks. The Agent tool shares tools and permissions natively, and starts with a fresh context — no serialization overhead.
 
 Use CLI dispatch for:
 - Cross-backend calls (dispatching to Codex from Claude Code)
-- Isolation requirements (agent must not see current context)
-- Background execution needs
+- A process of its own, with its own timeout (the Agent tool already starts with a fresh context and runs in the background)
 
 ---
 

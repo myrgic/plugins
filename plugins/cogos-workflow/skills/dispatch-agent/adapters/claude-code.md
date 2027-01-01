@@ -10,10 +10,10 @@ Claude Code supports two dispatch mechanisms. Choose based on context:
 
 | Mode | When to use | Advantages |
 |------|-------------|-----------|
-| **Agent tool** (preferred) | Running inside Claude Code | Shared context, tools, permissions. No serialization overhead. Native subagent. |
-| **CLI dispatch** | Cross-backend isolation, background execution, running from outside Claude Code | Full process isolation, independent timeout, concurrent execution. |
+| **Agent tool** (preferred) | Running inside Claude Code | Most of the same tools, same permissions, runs beside your turn, can be resumed. Native subagent. |
+| **CLI dispatch** | Running from outside Claude Code, or as a process of its own | Full process isolation, independent timeout, concurrent execution. |
 
-**Rule of thumb:** If you're already inside Claude Code, use the Agent tool. If you need isolation or are orchestrating from another context, use the CLI.
+**Rule of thumb:** If you're already inside Claude Code, use the Agent tool. If you are orchestrating from another context, use the CLI.
 
 ---
 
@@ -23,12 +23,14 @@ When running inside Claude Code, the Agent tool spawns a subagent natively:
 
 ```
 Agent tool call:
+  subagent_type: "general-purpose"
+  model: "sonnet"
   prompt: "Your briefing here"
 ```
 
 ### Advantages
 
-- **Shared context** — subagent inherits the conversation's file access and tool permissions
+- **Permissions carry over** — subagent works under the conversation's permissions, with a somewhat smaller set of tools
 - **No CLI overhead** — no process spawning, stderr noise, or output parsing
 - **Native tool access** — subagent can use Read, Write, Edit, Grep, Glob, Bash
 - **Structured results** — output is returned as text, not raw stdout
@@ -36,16 +38,15 @@ Agent tool call:
 
 ### Limitations
 
-- Cannot select a specific model (uses the current session's model)
-- Cannot run truly in the background (blocks the current turn)
-- Cannot isolate from current context (shares everything)
-- No resume capability (each Agent call is independent)
+- Starts with a fresh context: it sees your briefing, not the conversation (a fork is the exception). Put in the prompt whatever it needs to know
+- Takes a model alias (`haiku`, `sonnet`, `opus`, `fable`), not a full model id. Without one it usually runs on the parent's model
+- Works in the same directory as the parent, unless it is given a worktree of its own (`isolation: worktree`)
+
+It runs in the background by default, and its result comes back as a message when it is done.
 
 ### When to Use CLI Instead
 
-- You need a specific model tier (haiku for cheap analysis, opus for complex reasoning)
-- You need true background execution
-- You need process isolation (agent should not see or modify current conversation state)
+- You need a process of its own, with its own timeout
 - You're orchestrating from a non-Claude-Code environment
 
 ---
@@ -77,7 +78,7 @@ claude -p --model opus "prompt" 2>/dev/null
 ### With Working Directory
 
 ```bash
-claude -p --cwd /path/to/workspace "prompt" 2>/dev/null
+(cd /path/to/workspace && claude -p "prompt" 2>/dev/null)
 ```
 
 ### Full-Auto (Skip Permissions)
@@ -86,7 +87,7 @@ claude -p --cwd /path/to/workspace "prompt" 2>/dev/null
 claude -p --dangerously-skip-permissions "prompt" 2>/dev/null
 ```
 
-**Warning:** This bypasses Claude Code's permission system entirely. The agent can read, write, execute, and access the network without confirmation. Only use when:
+**Warning:** This bypasses Claude Code's permission system entirely. The agent can read, write, execute, and access the network without confirmation. Only use when all of these hold:
 - The task requires writes and you trust the prompt
 - You've already set up the workspace safely (e.g., worktree isolation)
 - The user has explicitly approved full-access
@@ -104,10 +105,11 @@ Returns a JSON object with structured response data instead of plain text. Usefu
 | Flag | Purpose | Notes |
 |------|---------|-------|
 | `-p, --print` | Non-interactive one-shot mode | Required for dispatch |
-| `--model` | Select model | `haiku`, `sonnet`, `opus` |
-| `--cwd` | Working directory | Absolute path |
+| `--model` | Select model | `haiku`, `sonnet`, `opus`, `fable` |
+| `--permission-mode` | How permissions are handled | `acceptEdits` allows file edits and common file commands in the working directory; `plan` changes nothing |
+| `--resume`, `--continue` | Go on with an earlier conversation | By session id, or the latest in this directory |
 | `--dangerously-skip-permissions` | Skip all permission prompts | Requires user approval |
-| `--output-format` | Output format | `text` (default), `json` |
+| `--output-format` | Output format | `text` (default), `json`, `stream-json` (shows progress) |
 | `2>/dev/null` | Suppress stderr noise | Always include |
 
 ---
@@ -116,19 +118,19 @@ Returns a JSON object with structured response data instead of plain text. Usefu
 
 | Abstract Level | CLI Approach | Notes |
 |----------------|-------------|-------|
-| read-only | `claude --print "prompt"` | Default mode, no write tools invoked |
-| workspace-write | `claude -p --dangerously-skip-permissions "prompt"` | Needed for file edits |
-| full-access | `claude -p --dangerously-skip-permissions "prompt"` | Same flag — Claude Code doesn't distinguish write from full-access at the CLI level |
+| read-only | `claude -p --permission-mode plan "prompt"` | Plain `-p` is not read-only where the settings allow writes |
+| workspace-write | `claude -p --permission-mode acceptEdits "prompt"` | File edits and common file commands (`mkdir`, `mv`, `rm` and the like) in the working directory without asking; the rest still needs permission |
+| full-access | `claude -p --dangerously-skip-permissions "prompt"` | Skips every check; only with the user's approval |
 
 ### Agent Tool Permission Mapping
 
 | Abstract Level | Approach | Notes |
 |----------------|----------|-------|
-| read-only | Agent prompt instructs "analyze only, do not modify files" | Relies on prompt compliance |
+| read-only | An agent definition whose `tools` leave out Edit, Write, Bash and any MCP tool that writes | `Explore` and `Plan` lack only the edit tools: they still have Bash and MCP. A prompt that only says "do not modify files" relies on compliance |
 | workspace-write | Agent prompt with no restrictions | Inherits parent permissions |
 | full-access | Agent prompt with no restrictions | Inherits parent permissions |
 
-**Note:** The Agent tool inherits the parent session's permission model. If the parent has write access, the subagent does too. Scope control is done via prompt instructions.
+**Note:** The Agent tool inherits the parent session's permission model. If the parent has write access, the subagent does too. To hold it to less, use an agent definition with `tools` or `disallowedTools`; prompt instructions alone are not a limit.
 
 ---
 
@@ -148,7 +150,7 @@ Returns a JSON object with structured response data instead of plain text. Usefu
 
 ### Agent Tool Model Note
 
-The Agent tool uses the current session's model — you cannot select a different tier. If you need a specific model, use CLI dispatch.
+Pass the same aliases as `model` on the Agent call. Name the tier each time: a worker started without one usually costs as much as its parent.
 
 ---
 
@@ -158,22 +160,25 @@ The Agent tool uses the current session's model — you cannot select a differen
 
 ```
 Use the Agent tool with a briefing prompt.
-The subagent executes and returns results in the same turn.
+It runs beside your turn, and its result comes back when it is done.
 ```
 
 ### spawn (CLI)
 
 ```bash
-claude -p --model sonnet --cwd /path/to/workspace \
-  --dangerously-skip-permissions \
+cd /path/to/workspace
+claude -p --model sonnet \
+  --permission-mode acceptEdits \
   "Your briefing here" \
   2>/dev/null
 ```
 
 For background execution:
 ```bash
-claude -p --model sonnet --cwd /path/to/workspace \
-  "prompt" 2>/dev/null &
+OUT=$(mktemp -d)   # one per agent
+cd /path/to/workspace
+claude -p --model sonnet \
+  "prompt" > "$OUT/out" 2> "$OUT/err" &
 AGENT_PID=$!
 ```
 
@@ -184,20 +189,16 @@ AGENT_PID=$!
 kill -0 $AGENT_PID 2>/dev/null && echo "running" || echo "completed"
 ```
 
-Agent tool dispatch: status is implicit — the tool call completes when the agent finishes.
+Agent tool dispatch: status is implicit — you are told when the agent finishes.
 
 ### resume
 
-**Not supported.** Claude Code CLI sessions are one-shot — each invocation is independent with no session continuity.
-
-**Workarounds:**
-- For CLI: include relevant context from the previous run in the new prompt
-- For Agent tool: the subagent has access to the parent conversation context, so prior results are naturally available
-- For Codex-style resume workflows: use the Codex backend instead
+- **Agent tool:** send a message to the agent's name or id with `SendMessage`. It goes on with its context intact; a new Agent call starts fresh.
+- **CLI:** `claude -p --resume SESSION_ID "follow-up"`, with the same `--model` and `--permission-mode` as before, or `--continue` for the latest conversation in this directory. `--output-format json` gives the session id.
 
 ### collect
 
-- **Agent tool:** Read the tool's return value directly
+- **Agent tool:** Read the agent's final message
 - **CLI text mode:** Read stdout from the process
 - **CLI JSON mode:** Parse the JSON output with `--output-format json`
 
@@ -209,7 +210,7 @@ sleep 5
 kill -9 $AGENT_PID    # SIGKILL if still running
 ```
 
-Agent tool dispatch cannot be cancelled mid-execution.
+Agent tool dispatch: `TaskStop` with the id that the Agent call returned.
 
 ---
 
@@ -217,12 +218,11 @@ Agent tool dispatch cannot be cancelled mid-execution.
 
 | Limitation | Impact | Mitigation |
 |------------|--------|------------|
-| No session resume | Can't continue a previous conversation | Include prior context in new prompt |
-| Agent tool blocks current turn | Can't do other work while subagent runs | Use CLI for true background execution |
-| Agent tool inherits model | Can't select cheaper model for subagent | Use CLI when model tier matters |
-| `--dangerously-skip-permissions` is all-or-nothing | No workspace-write without full-access | Use Agent tool for scoped permissions |
+| Agent tool starts with a fresh context | It doesn't know what you know | Put what it needs in the briefing |
+| Agent tool usually takes the parent's model | Workers cost more than they need to | Pass `model` |
+| `--dangerously-skip-permissions` is all-or-nothing | More is allowed than the task needs | `--permission-mode acceptEdits` for file edits |
 | No native structured output from Agent tool | Must parse text response | Include format instructions in prompt |
-| CLI has no progress indication | Can't monitor execution | Use timeout + PID check |
+| CLI text mode shows no progress | Can't monitor execution | `--output-format stream-json`, or timeout + PID check |
 
 ---
 
@@ -232,7 +232,7 @@ Agent tool dispatch cannot be cancelled mid-execution.
 |-------|-------|--------|
 | `claude: command not found` | Not installed | Install Claude Code CLI or use Agent tool |
 | Non-zero exit, no output | Prompt too vague or permission issue | Re-prompt with clearer briefing |
-| Permission denied errors | Missing `--dangerously-skip-permissions` | Add the flag (with user approval) |
+| Permission denied errors | The mode doesn't allow what the task needs | Allow just that with `--allowedTools` (it takes several values, so put `--` before the prompt) or `--permission-mode acceptEdits`; full access only with the user's approval |
 | Timeout | Task too complex for tier | Escalate model tier or split task |
 | JSON parse error | `--output-format json` with malformed response | Fall back to text mode, parse manually |
 | Agent tool returns error | Subagent hit a tool error | Read the error, fix the issue, re-dispatch |
@@ -245,6 +245,7 @@ Agent tool dispatch cannot be cancelled mid-execution.
 
 ```
 Agent tool:
+  model: "haiku"
   prompt: "Read ~/project/src/parser.py and list all public functions
            with their signatures. Output as a markdown table."
 ```
@@ -252,7 +253,8 @@ Agent tool:
 ### Low-tier analysis (CLI)
 
 ```bash
-claude -p --model haiku --cwd ~/project \
+cd ~/project
+claude -p --model haiku \
   "Read src/parser.py and list all public functions with their signatures. Output as a markdown table." \
   2>/dev/null
 ```
@@ -260,8 +262,10 @@ claude -p --model haiku --cwd ~/project \
 ### Medium-tier implementation (CLI)
 
 ```bash
-claude -p --model sonnet --cwd ~/project \
-  --dangerously-skip-permissions \
+cd ~/project
+claude -p --model sonnet \
+  --permission-mode acceptEdits \
+  --allowedTools "Bash(pytest *)" -- \
   "TASK: Add a parse_frontmatter() function to src/parser.py
 CONTEXT: The memory system needs to index documents by YAML metadata.
 FILES: Edit src/parser.py, add tests to tests/test_parser.py
@@ -275,6 +279,7 @@ SCOPE: Do NOT modify parse_body(). Do NOT add dependencies. Do NOT restructure t
 
 ```
 Agent tool:
+  model: "opus"
   prompt: "TASK: Design the event bus interface for the new async event system.
            CONTEXT: Replacing callback spaghetti with typed channels to prevent race conditions.
            FILES: Create src/events/bus.ts (interface only) and src/events/types.ts (channel type definitions).
@@ -286,7 +291,8 @@ Agent tool:
 ### Structured output collection (CLI)
 
 ```bash
-RESULT=$(claude -p --model sonnet --output-format json --cwd ~/project \
+cd ~/project
+RESULT=$(claude -p --model sonnet --output-format json \
   "Analyze the test coverage for src/parser.py. Return a JSON object with: covered_functions (array), uncovered_functions (array), coverage_percentage (number)." \
   2>/dev/null)
 

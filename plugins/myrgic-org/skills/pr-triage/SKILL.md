@@ -17,7 +17,7 @@ Query these repos. Skip archived repos (desktop, openclaw-plugin) unless the req
 | myrgic/constellation | |
 | myrgic/mod3 | |
 | myrgic/charts | |
-| myrgic/skills | |
+| myrgic/plugins | agent skills and plugins |
 | myrgic/research | |
 | myrgic/cog-sandbox-mcp | |
 | myrgic/.github | org governance |

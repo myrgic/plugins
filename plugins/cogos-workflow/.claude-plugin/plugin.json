@@ -1,7 +1,7 @@
 {
   "name": "cogos-workflow",
   "description": "Phased planning, execution, critical review, agent-dispatch, and session-continuity skills for complex multi-step development tasks",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "author": {
     "name": "myrgic"
   },

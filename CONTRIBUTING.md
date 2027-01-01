@@ -5,8 +5,8 @@ Thanks for your interest. This repo is a collection of portable skill definition
 ## Development setup
 
 ```sh
-git clone https://github.com/myrgic/skills.git
-cd skills
+git clone https://github.com/myrgic/plugins.git
+cd plugins
 ```
 
 No language runtime is required. A markdown-aware editor is the whole toolchain.
@@ -43,7 +43,7 @@ Keep the change scoped. If you're rewriting a major section, bump the `version` 
 
 ## Reporting issues
 
-Use the org-level [Bug Report](https://github.com/myrgic/skills/issues/new?template=bug.yml) or [Feature Request](https://github.com/myrgic/skills/issues/new?template=feature.yml) forms.
+Use the org-level [Bug Report](https://github.com/myrgic/plugins/issues/new?template=bug.yml) or [Feature Request](https://github.com/myrgic/plugins/issues/new?template=feature.yml) forms.
 
 ## License
 

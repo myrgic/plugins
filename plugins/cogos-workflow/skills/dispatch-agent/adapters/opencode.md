@@ -92,7 +92,7 @@ OpenCode reads provider config from its configuration file (typically `~/.openco
 ### Selecting a Provider/Model
 
 ```bash
-OPENCODE_MODEL="claude-sonnet-4-20250514" opencode "prompt"
+OPENCODE_MODEL="<model-id>" opencode "prompt"
 ```
 
 Or via config file — consult OpenCode documentation for current syntax.
@@ -115,29 +115,15 @@ Or via config file — consult OpenCode documentation for current syntax.
 
 Since OpenCode supports multiple providers, the model mapping depends on which provider is configured:
 
-### Anthropic Provider
+### Hosted providers (Anthropic, OpenAI, Google)
 
-| Tier | Model | Notes |
-|------|-------|-------|
-| low | `claude-haiku-4-20250414` | Fast, cheap |
-| medium | `claude-sonnet-4-20250514` | General purpose |
-| high | `claude-opus-4-20250514` | Full reasoning |
+| Tier | Pick | Notes |
+|------|------|-------|
+| low | The provider's small, cheap model | Mechanical work |
+| medium | The provider's general-purpose model | Most tasks |
+| high | The provider's strongest reasoning model | Judgment, hard bugs |
 
-### OpenAI Provider
-
-| Tier | Model | Notes |
-|------|-------|-------|
-| low | `gpt-4o-mini` | Fast, cheap |
-| medium | `gpt-4o` | General purpose |
-| high | `o1` | Full reasoning |
-
-### Google Provider
-
-| Tier | Model | Notes |
-|------|-------|-------|
-| low | `gemini-2.0-flash` | Fast, cheap |
-| medium | `gemini-2.5-pro` | General purpose |
-| high | `gemini-2.5-pro` | Same (no higher tier currently) |
+Look the current model ids up in the provider's documentation when you dispatch. None are listed here on purpose: a written-down id goes stale.
 
 ### Local Models (Ollama)
 
@@ -228,7 +214,7 @@ cd ~/project && opencode "List all exported functions in src/utils.ts with their
 ### With specific provider
 
 ```bash
-OPENCODE_MODEL="claude-sonnet-4-20250514" \
+OPENCODE_MODEL="<model-id>" \
   cd ~/project && opencode "TASK: Review src/parser.py for potential bugs.
 CONTEXT: This module handles untrusted YAML input.
 DONE-WHEN: List of issues with severity ratings and suggested fixes." 2>/dev/null

@@ -60,7 +60,7 @@ Both platforms support the orchestrate pattern. Use the syntax native to your en
 ```python
 Agent(
     subagent_type="general-purpose",
-    model="claude-sonnet-4-6",           # MUST be explicit — Tier 2
+    model="sonnet",                      # MUST be explicit — Tier 2
     description="Master orchestrator: <one-line task>",
     prompt=MASTER_BRIEF,
     run_in_background=True
@@ -84,11 +84,11 @@ result = delegate_task(
 
 | Tier | Role | Claude Code | Hermes |
 |------|------|-------------|--------|
-| Tier 1 | Calling context | Opus (claude-opus-4-8) | Main session model (default: Sonnet) |
-| Tier 2 | Master orchestrator / substantive workers | Sonnet (claude-sonnet-4-6) | profile=sonnet (or equivalent named profile) |
-| Tier 3 | Mechanical leaf tasks | Haiku (claude-haiku-4-5-20251001) | profile=haiku (or equivalent named profile) |
+| Tier 1 | Calling context | `opus` | Main session model (default: Sonnet) |
+| Tier 2 | Master orchestrator / substantive workers | `sonnet` | profile=sonnet (or equivalent named profile) |
+| Tier 3 | Mechanical leaf tasks | `haiku` | profile=haiku (or equivalent named profile) |
 
-These defaults are configurable. The tier abstraction survives the platform split.
+Use the aliases, not a dated model id: an alias follows the current model, and an id goes stale. These defaults are configurable. The tier abstraction survives the platform split.
 
 ---
 

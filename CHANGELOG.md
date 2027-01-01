@@ -24,6 +24,9 @@ Commit-message convention: [Conventional Commits](https://www.conventionalcommit
 
 ### Fixed
 
+- `cogos-workflow`: `orchestrate` and the OpenCode adapter named model ids that have gone stale. `orchestrate` uses the aliases (`opus`, `sonnet`, `haiku`), as its canonical source does; the adapter says what to pick for each tier and to look the id up.
+- `myrgic-org` triage skills and `CONTRIBUTING.md` name this repository `myrgic/plugins`, as it is called now.
+
 <!--
 Release template — copy this block, bump the version, date it, and move
 Unreleased entries into the new release section:

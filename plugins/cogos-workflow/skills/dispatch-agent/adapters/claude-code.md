@@ -126,7 +126,7 @@ Returns a JSON object with structured response data instead of plain text. Usefu
 
 | Abstract Level | Approach | Notes |
 |----------------|----------|-------|
-| read-only | `subagent_type: "Explore"` or `"Plan"`, or an agent definition that leaves the writing tools out | A prompt that only says "do not modify files" relies on compliance |
+| read-only | An agent definition whose `tools` leave out Edit, Write, Bash and any MCP tool that writes | `Explore` and `Plan` lack only the edit tools: they still have Bash and MCP. A prompt that only says "do not modify files" relies on compliance |
 | workspace-write | Agent prompt with no restrictions | Inherits parent permissions |
 | full-access | Agent prompt with no restrictions | Inherits parent permissions |
 
@@ -175,9 +175,10 @@ claude -p --model sonnet \
 
 For background execution:
 ```bash
+OUT=$(mktemp -d)   # one per agent
 cd /path/to/workspace
 claude -p --model sonnet \
-  "prompt" > /tmp/agent.out 2>/tmp/agent.err &
+  "prompt" > "$OUT/out" 2> "$OUT/err" &
 AGENT_PID=$!
 ```
 
@@ -193,7 +194,7 @@ Agent tool dispatch: status is implicit — you are told when the agent finishes
 ### resume
 
 - **Agent tool:** send a message to the agent's name or id with `SendMessage`. It goes on with its context intact; a new Agent call starts fresh.
-- **CLI:** `claude -p --resume SESSION_ID "follow-up"`, or `--continue` for the latest conversation in this directory. `--output-format json` gives the session id.
+- **CLI:** `claude -p --resume SESSION_ID "follow-up"`, with the same `--model` and `--permission-mode` as before, or `--continue` for the latest conversation in this directory. `--output-format json` gives the session id.
 
 ### collect
 
@@ -264,6 +265,7 @@ claude -p --model haiku \
 cd ~/project
 claude -p --model sonnet \
   --permission-mode acceptEdits \
+  --allowedTools "Bash(pytest *)" \
   "TASK: Add a parse_frontmatter() function to src/parser.py
 CONTEXT: The memory system needs to index documents by YAML metadata.
 FILES: Edit src/parser.py, add tests to tests/test_parser.py

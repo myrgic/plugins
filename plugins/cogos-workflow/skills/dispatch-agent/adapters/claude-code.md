@@ -10,7 +10,7 @@ Claude Code supports two dispatch mechanisms. Choose based on context:
 
 | Mode | When to use | Advantages |
 |------|-------------|-----------|
-| **Agent tool** (preferred) | Running inside Claude Code | Same tools and permissions, runs beside your turn, can be resumed. Native subagent. |
+| **Agent tool** (preferred) | Running inside Claude Code | Most of the same tools, same permissions, runs beside your turn, can be resumed. Native subagent. |
 | **CLI dispatch** | Running from outside Claude Code, or as a process of its own | Full process isolation, independent timeout, concurrent execution. |
 
 **Rule of thumb:** If you're already inside Claude Code, use the Agent tool. If you are orchestrating from another context, use the CLI.
@@ -30,7 +30,7 @@ Agent tool call:
 
 ### Advantages
 
-- **Same access** — subagent inherits the conversation's file access and tool permissions
+- **Permissions carry over** — subagent works under the conversation's permissions, with a somewhat smaller set of tools
 - **No CLI overhead** — no process spawning, stderr noise, or output parsing
 - **Native tool access** — subagent can use Read, Write, Edit, Grep, Glob, Bash
 - **Structured results** — output is returned as text, not raw stdout
@@ -39,7 +39,7 @@ Agent tool call:
 ### Limitations
 
 - Starts with a fresh context: it sees your briefing, not the conversation (a fork is the exception). Put in the prompt whatever it needs to know
-- Takes a model alias (`haiku`, `sonnet`, `opus`), not a full model id. Without one it usually runs on the parent's model
+- Takes a model alias (`haiku`, `sonnet`, `opus`, `fable`), not a full model id. Without one it usually runs on the parent's model
 - Works in the same directory as the parent, unless it is given a worktree of its own (`isolation: worktree`)
 
 It runs in the background by default, and its result comes back as a message when it is done.
@@ -87,7 +87,7 @@ claude -p --model opus "prompt" 2>/dev/null
 claude -p --dangerously-skip-permissions "prompt" 2>/dev/null
 ```
 
-**Warning:** This bypasses Claude Code's permission system entirely. The agent can read, write, execute, and access the network without confirmation. Only use when:
+**Warning:** This bypasses Claude Code's permission system entirely. The agent can read, write, execute, and access the network without confirmation. Only use when all of these hold:
 - The task requires writes and you trust the prompt
 - You've already set up the workspace safely (e.g., worktree isolation)
 - The user has explicitly approved full-access
@@ -105,11 +105,11 @@ Returns a JSON object with structured response data instead of plain text. Usefu
 | Flag | Purpose | Notes |
 |------|---------|-------|
 | `-p, --print` | Non-interactive one-shot mode | Required for dispatch |
-| `--model` | Select model | `haiku`, `sonnet`, `opus` |
-| `--permission-mode` | How permissions are handled | `acceptEdits` allows file edits without asking |
+| `--model` | Select model | `haiku`, `sonnet`, `opus`, `fable` |
+| `--permission-mode` | How permissions are handled | `acceptEdits` allows file edits and common file commands in the working directory; `plan` changes nothing |
 | `--resume`, `--continue` | Go on with an earlier conversation | By session id, or the latest in this directory |
 | `--dangerously-skip-permissions` | Skip all permission prompts | Requires user approval |
-| `--output-format` | Output format | `text` (default), `json` |
+| `--output-format` | Output format | `text` (default), `json`, `stream-json` (shows progress) |
 | `2>/dev/null` | Suppress stderr noise | Always include |
 
 ---
@@ -118,19 +118,19 @@ Returns a JSON object with structured response data instead of plain text. Usefu
 
 | Abstract Level | CLI Approach | Notes |
 |----------------|-------------|-------|
-| read-only | `claude --print "prompt"` | Default mode, no write tools invoked |
-| workspace-write | `claude -p --permission-mode acceptEdits "prompt"` | File edits without asking; other commands still need permission |
+| read-only | `claude -p --permission-mode plan "prompt"` | Plain `-p` is not read-only where the settings allow writes |
+| workspace-write | `claude -p --permission-mode acceptEdits "prompt"` | File edits and common file commands (`mkdir`, `mv`, `rm` and the like) in the working directory without asking; the rest still needs permission |
 | full-access | `claude -p --dangerously-skip-permissions "prompt"` | Skips every check; only with the user's approval |
 
 ### Agent Tool Permission Mapping
 
 | Abstract Level | Approach | Notes |
 |----------------|----------|-------|
-| read-only | Agent prompt instructs "analyze only, do not modify files" | Relies on prompt compliance |
+| read-only | `subagent_type: "Explore"` or `"Plan"`, or an agent definition that leaves the writing tools out | A prompt that only says "do not modify files" relies on compliance |
 | workspace-write | Agent prompt with no restrictions | Inherits parent permissions |
 | full-access | Agent prompt with no restrictions | Inherits parent permissions |
 
-**Note:** The Agent tool inherits the parent session's permission model. If the parent has write access, the subagent does too. Scope control is done via prompt instructions.
+**Note:** The Agent tool inherits the parent session's permission model. If the parent has write access, the subagent does too. To hold it to less, use an agent definition with `tools` or `disallowedTools`; prompt instructions alone are not a limit.
 
 ---
 
@@ -168,7 +168,7 @@ It runs beside your turn, and its result comes back when it is done.
 ```bash
 cd /path/to/workspace
 claude -p --model sonnet \
-  --dangerously-skip-permissions \
+  --permission-mode acceptEdits \
   "Your briefing here" \
   2>/dev/null
 ```
@@ -177,7 +177,7 @@ For background execution:
 ```bash
 cd /path/to/workspace
 claude -p --model sonnet \
-  "prompt" 2>/dev/null &
+  "prompt" > /tmp/agent.out 2>/tmp/agent.err &
 AGENT_PID=$!
 ```
 
@@ -221,7 +221,7 @@ Agent tool dispatch: `TaskStop` with the id that the Agent call returned.
 | Agent tool usually takes the parent's model | Workers cost more than they need to | Pass `model` |
 | `--dangerously-skip-permissions` is all-or-nothing | More is allowed than the task needs | `--permission-mode acceptEdits` for file edits |
 | No native structured output from Agent tool | Must parse text response | Include format instructions in prompt |
-| CLI has no progress indication | Can't monitor execution | Use timeout + PID check |
+| CLI text mode shows no progress | Can't monitor execution | `--output-format stream-json`, or timeout + PID check |
 
 ---
 
@@ -231,7 +231,7 @@ Agent tool dispatch: `TaskStop` with the id that the Agent call returned.
 |-------|-------|--------|
 | `claude: command not found` | Not installed | Install Claude Code CLI or use Agent tool |
 | Non-zero exit, no output | Prompt too vague or permission issue | Re-prompt with clearer briefing |
-| Permission denied errors | Missing `--dangerously-skip-permissions` | Add the flag (with user approval) |
+| Permission denied errors | The mode doesn't allow what the task needs | Allow just that with `--allowedTools` or `--permission-mode acceptEdits`; full access only with the user's approval |
 | Timeout | Task too complex for tier | Escalate model tier or split task |
 | JSON parse error | `--output-format json` with malformed response | Fall back to text mode, parse manually |
 | Agent tool returns error | Subagent hit a tool error | Read the error, fix the issue, re-dispatch |
@@ -263,7 +263,7 @@ claude -p --model haiku \
 ```bash
 cd ~/project
 claude -p --model sonnet \
-  --dangerously-skip-permissions \
+  --permission-mode acceptEdits \
   "TASK: Add a parse_frontmatter() function to src/parser.py
 CONTEXT: The memory system needs to index documents by YAML metadata.
 FILES: Edit src/parser.py, add tests to tests/test_parser.py

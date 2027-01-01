@@ -25,7 +25,7 @@ Commit-message convention: [Conventional Commits](https://www.conventionalcommit
 ### Fixed
 
 - `cogos-workflow`: `orchestrate` and the OpenCode adapter named model ids that have gone stale. `orchestrate` uses the aliases (`opus`, `sonnet`, `haiku`), as its canonical source does; the adapter says what to pick for each tier and to look the id up.
-- `dispatch-agent`: the Claude Code adapter used a `--cwd` flag that the CLI refuses, and said that subagents can't be given a model, run in the background or be resumed. They can. Its commands and its table of permissions are brought up to date.
+- `dispatch-agent`: the Claude Code adapter used a `--cwd` flag that the CLI refuses, and said that subagents can't be given a model, run in the background or be resumed. They can. Its commands, limits and permission modes are brought up to date, and its examples no longer skip every permission check for an ordinary edit. `SKILL.md` says the same. In the OpenCode adapter an example set its variable for the wrong command.
 - `myrgic-org` triage skills and `CONTRIBUTING.md` name this repository `myrgic/plugins`, as it is called now.
 - `cogos-workflow` and `myrgic-org` are at 0.1.1, so that installed copies take this up.
 
